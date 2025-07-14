@@ -15,6 +15,7 @@ export default function KJSEAAdminPage() {
   const [error, setError] = useState<string | null>(null);
   const [newReg, setNewReg] = useState('');
   const [adding, setAdding] = useState(false);
+  const [success, setSuccess] = useState<string | null>(null);
 
   useEffect(() => {
     fetchRegistrations();
@@ -35,14 +36,20 @@ export default function KJSEAAdminPage() {
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     setAdding(true);
+    setSuccess(null);
     try {
       await axios.post('http://localhost:4000/k-jsea-registrations', {
         kjsea_number: newReg
       });
       setNewReg('');
+      setSuccess('KJSEA number has been added to the system.');
       fetchRegistrations();
-    } catch (err) {
-      setError('Failed to add registration');
+    } catch (err: any) {
+      if (err.response && err.response.data && err.response.data.error) {
+        setError(err.response.data.error);
+      } else {
+        setError('Failed to add registration');
+      }
     } finally {
       setAdding(false);
     }
@@ -68,6 +75,7 @@ export default function KJSEAAdminPage() {
         </div>
         <button type="submit" className="bg-blue-600 text-white px-4 py-2 rounded" disabled={adding}>{adding ? 'Adding...' : 'Add'}</button>
       </form>
+      {success && <p className="text-green-600 mb-4">{success}</p>}
       {loading && <p>Loading...</p>}
       {error && <p className="text-red-600">{error}</p>}
       {!loading && !error && (

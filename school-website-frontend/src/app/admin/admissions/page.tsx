@@ -5,12 +5,25 @@ import axios from 'axios';
 
 interface Application {
   id: string;
-  attributes: {
-    full_name: string;
-    kjsea_number: string;
-    admission_status?: string;
-  };
+  full_name: string;
+  kjsea_number: string;
+  admission_status?: string;
+  created_at?: string;
 }
+
+// Create authenticated API instance
+const api = axios.create({
+  baseURL: 'http://localhost:4000'
+});
+
+// Add auth interceptor
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('admin-token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
 
 export default function AdmissionsAdminPage() {
   const [applications, setApplications] = useState<Application[]>([]);
@@ -27,10 +40,18 @@ export default function AdmissionsAdminPage() {
   const fetchApplications = async () => {
     setLoading(true);
     try {
-      const res = await axios.get('http://localhost:4000/admission-applications');
+      const res = await api.get('/admission-applications');
       setApplications(res.data);
-    } catch (err) {
-      setError('Failed to fetch applications');
+      setError(null);
+    } catch (err: any) {
+      console.error('Fetch error:', err);
+      if (err.response?.status === 401) {
+        setError('Authentication required. Please login again.');
+        // Redirect to login
+        window.location.href = '/admin/login';
+      } else {
+        setError(err.response?.data?.error || 'Failed to fetch applications');
+      }
     } finally {
       setLoading(false);
     }
@@ -40,14 +61,16 @@ export default function AdmissionsAdminPage() {
     e.preventDefault();
     setAdding(true);
     try {
-      await axios.post('http://localhost:4000/admission-applications', {
-        data: newApp
+      await api.post('/admission-applications', {
+        full_name: newApp.full_name,
+        kjsea_number: newApp.kjsea_number
       });
       setShowAdd(false);
       setNewApp({ full_name: '', kjsea_number: '' });
       fetchApplications();
-    } catch (err) {
-      setError('Failed to add application');
+    } catch (err: any) {
+      console.error('Add error:', err);
+      setError(err.response?.data?.error || 'Failed to add application');
     } finally {
       setAdding(false);
     }
@@ -56,10 +79,11 @@ export default function AdmissionsAdminPage() {
   const handleDelete = async (id: string) => {
     if (!confirm('Are you sure you want to delete this application?')) return;
     try {
-      await axios.delete(`http://localhost:4000/admission-applications/${id}`);
+      await api.delete(`/admission-applications/${id}`);
       fetchApplications();
-    } catch (err) {
-      setError('Failed to delete application');
+    } catch (err: any) {
+      console.error('Delete error:', err);
+      setError(err.response?.data?.error || 'Failed to delete application');
     }
   };
 
@@ -90,15 +114,27 @@ export default function AdmissionsAdminPage() {
               <th className="px-4 py-2 border">Name</th>
               <th className="px-4 py-2 border">KJSEA Number</th>
               <th className="px-4 py-2 border">Status</th>
+              <th className="px-4 py-2 border">Date Applied</th>
               <th className="px-4 py-2 border">Actions</th>
             </tr>
           </thead>
           <tbody>
             {applications.map(app => (
               <tr key={app.id}>
-                <td className="px-4 py-2 border">{app.attributes.full_name}</td>
-                <td className="px-4 py-2 border">{app.attributes.kjsea_number}</td>
-                <td className="px-4 py-2 border">{app.attributes.admission_status || 'pending'}</td>
+                <td className="px-4 py-2 border">{app.full_name}</td>
+                <td className="px-4 py-2 border">{app.kjsea_number}</td>
+                <td className="px-4 py-2 border">
+                  <span className={`px-2 py-1 rounded text-xs ${
+                    app.admission_status === 'approved' ? 'bg-green-100 text-green-800' :
+                    app.admission_status === 'rejected' ? 'bg-red-100 text-red-800' :
+                    'bg-yellow-100 text-yellow-800'
+                  }`}>
+                    {app.admission_status || 'pending'}
+                  </span>
+                </td>
+                <td className="px-4 py-2 border">
+                  {app.created_at ? new Date(app.created_at).toLocaleDateString() : 'N/A'}
+                </td>
                 <td className="px-4 py-2 border space-x-2">
                   <Link href={`/admin/admissions/${app.id}`} className="text-blue-600 hover:underline">View</Link>
                   <Link href={`/admin/admissions/${app.id}?edit=true`} className="text-yellow-600 hover:underline">Edit</Link>
