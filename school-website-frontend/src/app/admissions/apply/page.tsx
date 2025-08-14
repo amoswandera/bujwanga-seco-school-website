@@ -308,7 +308,7 @@ export default function AdmissionApplication() {
                 <input name="guardian_id" type="text" required className="w-full border rounded px-3 py-2" value={form.guardian_id} onChange={handleChange} />
               </div>
               <div className="mb-4">
-                <label className="block font-semibold mb-1">Upload Birth Certificate <span className="text-red-500">*</span></label>
+                <label className="block font-semibold mb-1">Upload National ID <span className="text-red-500">*</span></label>
                 <input name="birthCert" type="file" accept=".pdf,.jpg,.jpeg,.png" required onChange={handleFileChange} />
                 {files.birthCert && (
                   <span className="ml-2 text-sm text-green-700">{files.birthCert.name}</span>
@@ -327,13 +327,7 @@ export default function AdmissionApplication() {
               </div>
             </fieldset>
 
-            <div className="mb-4">
-              <label className="block font-semibold mb-1">Upload Parent/Guardian ID Photo</label>
-              <input name="guardian_id_photos" type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={handleFileChange} />
-              {files.guardian_id_photos && (
-                <span className="ml-2 text-sm text-green-700">{files.guardian_id_photos.name}</span>
-              )}
-            </div>
+
 
             <div className="flex justify-end">
               <button type="submit" className="bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600" disabled={!!success}>

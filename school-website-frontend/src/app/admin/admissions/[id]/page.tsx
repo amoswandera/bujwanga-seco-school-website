@@ -105,12 +105,11 @@ export default function AdmissionDetailPage() {
 
   const attrs = app;
   const fileFields = [
-    { label: 'Birth Cert/Passport', key: 'birth_cert_or_passport_media_id' },
-    { label: 'KJSEA Result Slip', key: 'kjsea_result_slip_media_id' },
-    { label: 'Birth Cert', key: 'birth_cert_media_id' },
-    { label: 'Passport Photo', key: 'passport_photo_media_id' },
-    { label: 'Guardian ID Photos', key: 'guardian_id_photos_media_id' },
-    { label: 'Assessment Results', key: 'assessment_results_media_id' },
+    { label: 'Birth Cert/Passport', key: 'birth_cert_or_passport_path' },
+    { label: 'KJSEA Result Slip', key: 'kjsea_result_slip_path' },
+    { label: 'National ID (Guardian)', key: 'national_id_path' },
+    { label: 'Passport Photo', key: 'passport_photo_path' },
+    { label: 'Assessment Results', key: 'assessment_results_path' },
   ];
 
   return (
@@ -158,7 +157,7 @@ export default function AdmissionDetailPage() {
               <tr><th className="text-left border px-4 py-2">Guardian Name</th><td className="border px-4 py-2">{attrs.guardian_name}</td></tr>
               <tr><th className="text-left border px-4 py-2">Guardian Contact</th><td className="border px-4 py-2">{attrs.guardian_contact}</td></tr>
               <tr><th className="text-left border px-4 py-2">Guardian Occupation</th><td className="border px-4 py-2">{attrs.guardian_occupation}</td></tr>
-              <tr><th className="text-left border px-4 py-2">Guardian ID</th><td className="border px-4 py-2">{attrs.guardian_id}</td></tr>
+              <tr><th className="text-left border px-4 py-2">Guardian ID Number</th><td className="border px-4 py-2">{attrs.guardian_id_number}</td></tr>
               <tr><th className="text-left border px-4 py-2">Admin Comment</th><td className="border px-4 py-2">{attrs.admin_comment}</td></tr>
               <tr>
                 <th className="text-left border px-4 py-2">Files</th>

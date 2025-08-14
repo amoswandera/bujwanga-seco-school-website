@@ -9,6 +9,7 @@ import { createRequire } from 'module';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import bcrypt from 'bcrypt';
+import compression from 'compression';
 import { authenticateToken, generateToken } from './middleware/auth.js';
 import { 
   validateAdmissionApplication, 
@@ -32,21 +33,26 @@ app.use(cors({
   origin: process.env.FRONTEND_URL || 'http://localhost:3000',
   credentials: true
 }));
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(compression());
+app.use(express.json({ limit: process.env.JSON_LIMIT || '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: process.env.JSON_LIMIT || '10mb' }));
 
 // Rate limiting
 const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // limit each IP to 100 requests per windowMs
+  windowMs: Number(process.env.RATE_LIMIT_WINDOW_MS || 15 * 60 * 1000),
+  max: Number(process.env.RATE_LIMIT_MAX || 1000),
+  standardHeaders: true,
+  legacyHeaders: false,
   message: 'Too many requests from this IP, please try again later.'
 });
 app.use(limiter);
 
 // Stricter rate limiting for login attempts
 const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 5, // limit each IP to 5 login attempts per windowMs
+  windowMs: Number(process.env.LOGIN_RATE_LIMIT_WINDOW_MS || 15 * 60 * 1000),
+  max: Number(process.env.LOGIN_RATE_LIMIT_MAX || 10),
+  standardHeaders: true,
+  legacyHeaders: false,
   message: 'Too many login attempts, please try again later.'
 });
 
@@ -94,7 +100,7 @@ const pool = mysql.createPool({
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME,
   waitForConnections: true,
-  connectionLimit: 10,
+  connectionLimit: Number(process.env.DB_POOL_LIMIT || 20),
   queueLimit: 0
 });
 
@@ -103,7 +109,7 @@ const twilioClient = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_A
 const TWILIO_FROM = process.env.TWILIO_FROM;
 
 // Serve uploads directory as static files
-app.use('/uploads', express.static('uploads'));
+app.use('/uploads', express.static('uploads', { maxAge: '7d', etag: true }));
 
 // Health check
 app.get('/', (req, res) => {
@@ -140,8 +146,14 @@ app.post('/admin/login', loginLimiter, validateLogin, handleValidationErrors, as
 
 // --- Admission Applications ---
 app.get('/admission-applications', authenticateToken, async (req, res) => {
+  const limit = Math.min(Number(req.query.limit || 50), 200);
+  const offset = Math.max(Number(req.query.offset || 0), 0);
   try {
-    const [rows] = await pool.query('SELECT * FROM admission_applications ORDER BY created_at DESC');
+    const [rows] = await pool.query(
+      'SELECT * FROM admission_applications ORDER BY created_at DESC LIMIT ? OFFSET ?',
+      [limit, offset]
+    );
+    res.set('Cache-Control', 'private, max-age=30');
   res.json(rows);
   } catch (err) {
     console.error('Database error:', err);
@@ -170,8 +182,7 @@ app.post('/admission-applications',
   { name: 'kjsea_result_slip', maxCount: 1 },
   { name: 'birth_cert', maxCount: 1 },
   { name: 'passport_photo', maxCount: 1 },
-  { name: 'assessment_results', maxCount: 1 },
-  { name: 'guardian_id_photos', maxCount: 1 }
+  { name: 'assessment_results', maxCount: 1 }
   ]), 
   validateAdmissionApplication, 
   handleValidationErrors,
@@ -200,14 +211,14 @@ app.post('/admission-applications',
       guardian_name: data.guardian_name,
       guardian_contact: data.guardian_contact,
       guardian_occupation: data.guardian_occupation,
-      guardian_id: data.guardian_id,
+      guardian_id_number: data.guardian_id,
       date_of_birth: data.date_of_birth,
-      birth_cert_or_passport_media_id: getFilePath('birth_cert_or_passport'),
-      kjsea_result_slip_media_id: getFilePath('kjsea_result_slip'),
-      birth_cert_media_id: getFilePath('birth_cert'),
-      passport_photo_media_id: getFilePath('passport_photo'),
-      guardian_id_photos_media_id: getFilePath('guardian_id_photos'),
-      assessment_results_media_id: getFilePath('assessment_results'),
+      birth_cert_or_passport_path: getFilePath('birth_cert_or_passport'),
+      kjsea_result_slip_path: getFilePath('kjsea_result_slip'),
+      national_id_path: getFilePath('birth_cert'),
+      passport_photo_path: getFilePath('passport_photo'),
+      guardian_id_photos_path: getFilePath('birth_cert'), // National ID serves as guardian ID photo
+      assessment_results_path: getFilePath('assessment_results'),
       admin_comment: null,
       admission_status: 'pending',
         grade9_mean_grade: data.grade9_mean_grade,
@@ -264,18 +275,15 @@ app.patch('/admission-applications/:id', authenticateToken, async (req, res) => 
       message = `Dear Parent/Guardian, your application for ${app.full_name} requires more information: ${admin_comment}`;
     }
     
-    // Send SMS
+    // Send SMS (non-blocking)
     if (app.guardian_contact && TWILIO_FROM && message) {
-      try {
-      await twilioClient.messages.create({
+      twilioClient.messages.create({
         body: message,
         from: TWILIO_FROM,
         to: app.guardian_contact
-      });
-      } catch (smsError) {
+      }).catch((smsError) => {
         console.error('SMS sending failed:', smsError);
-        // Don't fail the request if SMS fails
-      }
+      });
     }
     
     res.json({ success: true, message: 'Application updated successfully' });
@@ -287,8 +295,14 @@ app.patch('/admission-applications/:id', authenticateToken, async (req, res) => 
 
 // --- KJSEA Registrations ---
 app.get('/k-jsea-registrations', async (req, res) => {
+  const limit = Math.min(Number(req.query.limit || 50), 200);
+  const offset = Math.max(Number(req.query.offset || 0), 0);
   try {
-    const [rows] = await pool.query('SELECT * FROM k_jsea_registrations ORDER BY created_at DESC');
+    const [rows] = await pool.query(
+      'SELECT * FROM k_jsea_registrations ORDER BY created_at DESC LIMIT ? OFFSET ?',
+      [limit, offset]
+    );
+    res.set('Cache-Control', 'public, max-age=30');
     res.json(rows);
   } catch (err) {
     console.error('Database error:', err);

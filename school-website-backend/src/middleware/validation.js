@@ -58,7 +58,7 @@ export const validateAdmissionApplication = [
   body('guardian_id')
     .trim()
     .isLength({ min: 5, max: 50 })
-    .withMessage('Guardian ID must be between 5 and 50 characters'),
+    .withMessage('Guardian ID Number must be between 5 and 50 characters'),
   
   body('date_of_birth')
     .isISO8601()
