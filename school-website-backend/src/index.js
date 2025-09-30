@@ -124,7 +124,7 @@ app.post('/admin/login', loginLimiter, validateLogin, handleValidationErrors, as
     // In a real application, you would fetch from database
     // For now, using environment variables for admin credentials
     const adminUsername = process.env.ADMIN_USERNAME || 'admin';
-    const adminPassword = process.env.ADMIN_PASSWORD || 'admin123';
+    const adminPassword = process.env.ADMIN_PASSWORD;
     
     if (username === adminUsername && password === adminPassword) {
       const user = { id: 1, username, role: 'admin' };
